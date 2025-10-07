@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import CanvasJSReact from '@canvasjs/react-charts';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 var CanvasJSChart = CanvasJSReact.CanvasJSChart;
 
@@ -15,22 +15,29 @@ function percentage(a, b) {
 
 const Project = () => {
   const [message, setMessage] = useState('');
-  const [projectname, setProjectname] = useState('');
   const [projectDetails, setProjectDetails] = useState({});
+  const [chartVisible, setChartVisible] = useState(false);
+  const [buttonVisible, setButtonVisible] = useState(true);
+  const [hoverUpdate, setHoverUpdate] = useState(false);
+  const [hoverChart, setHoverChart] = useState(false);
+  const [hoverHide, setHoverHide] = useState(false);
+  const [hoverDelete, setHoverDelete] = useState(false);
+
+  const navigate = useNavigate();
   const location = useLocation();
   const state = location.state;
 
-  const { projectname: projectName, projectaim, projectalgorithm, projectprogram, projectoutput } = state;
+  const { projectname, projectaim, projectalgorithm, projectprogram, projectoutput } = state;
 
   const totalWords = countWordsInParagraph(projectaim) +
-                     countWordsInParagraph(projectalgorithm) +
-                     countWordsInParagraph(projectprogram) +
-                     countWordsInParagraph(projectoutput);
+    countWordsInParagraph(projectalgorithm) +
+    countWordsInParagraph(projectprogram) +
+    countWordsInParagraph(projectoutput);
 
   const options = {
     exportEnabled: true,
     animationEnabled: true,
-    title: { text: projectName.toUpperCase(), fontSize: 24 },
+    title: { text: projectname.toUpperCase(), fontSize: 24 },
     data: [{
       type: "pie",
       startAngle: 75,
@@ -52,16 +59,14 @@ const Project = () => {
     setProjectDetails({ ...projectDetails, [fieldName]: value });
   };
 
-  const [chartVisible, setChartVisible] = useState(false);
-  const [buttonVisible, setButtonVisible] = useState(true);
-
   const handleChart = () => { setChartVisible(true); setButtonVisible(false); };
   const handleHide = () => { setChartVisible(false); setButtonVisible(true); };
 
+  // 🟩 UPDATE PROJECT
   const handleUpdate = async () => {
     try {
       const updatedProjectDetails = {
-        projectname: projectName,
+        projectname,
         projectaim: projectDetails.projectAim || projectaim,
         projectalgorithm: projectDetails.projectAlgorithm || projectalgorithm,
         projectprogram: projectDetails.projectProgram || projectprogram,
@@ -82,7 +87,28 @@ const Project = () => {
     }
   };
 
-  // Styles
+  // 🟥 DELETE PROJECT
+  const handleDelete = async () => {
+    if (!window.confirm(`Are you sure you want to delete "${projectname}"?`)) return;
+
+    try {
+      const response = await fetch(`http://localhost:3001/project/${projectname}`, {
+        method: 'DELETE',
+      });
+
+      const data = await response.json();
+      setMessage(data.message);
+
+      if (response.status === 200) {
+        setTimeout(() => navigate('/'), 1500);
+      }
+    } catch (error) {
+      console.error(error);
+      setMessage("Server error while deleting project");
+    }
+  };
+
+  // 💅 Styles
   const containerStyle = {
     maxWidth: '900px',
     margin: '50px auto',
@@ -90,7 +116,7 @@ const Project = () => {
     padding: '40px',
     borderRadius: '15px',
     boxShadow: '0 8px 20px rgba(0,0,0,0.2)',
-    fontFamily: 'Arial, sans-serif'
+    fontFamily: 'Poppins, sans-serif'
   };
 
   const inputStyle = {
@@ -119,26 +145,21 @@ const Project = () => {
     transition: '0.3s'
   };
 
+  const deleteButtonStyle = {
+    ...buttonStyle,
+    backgroundColor: '#DC3545'
+  };
+
   const buttonHoverStyle = {
     backgroundColor: '#0056b3'
   };
 
-  const [hoverUpdate, setHoverUpdate] = useState(false);
-  const [hoverChart, setHoverChart] = useState(false);
-  const [hoverHide, setHoverHide] = useState(false);
-
   return (
     <div style={containerStyle}>
-      <h2 style={{ textAlign: 'center', marginBottom: '30px' }}>Project Details</h2>
+      <h2 style={{ textAlign: 'center', marginBottom: '30px' }}>📘 Project Details</h2>
 
       <h4>Project Name</h4>
-      <input
-        type="text"
-        placeholder="Project Name"
-        value={projectName}
-        onChange={(e) => setProjectname(e.target.value)}
-        style={inputStyle}
-      />
+      <input type="text" value={projectname} disabled style={inputStyle} />
 
       <h4>Aim</h4>
       <textarea
@@ -183,7 +204,7 @@ const Project = () => {
           onMouseLeave={() => setHoverUpdate(false)}
           onClick={handleUpdate}
         >
-          Update Project
+          💾 Update
         </button>
 
         {buttonVisible && (
@@ -193,7 +214,7 @@ const Project = () => {
             onMouseLeave={() => setHoverChart(false)}
             onClick={handleChart}
           >
-            View Report
+            📊 View Report
           </button>
         )}
 
@@ -208,12 +229,25 @@ const Project = () => {
               onMouseLeave={() => setHoverHide(false)}
               onClick={handleHide}
             >
-              Hide Report
+              ❌ Hide Report
             </button>
           </>
         )}
 
-        {message && <p style={{ color: message.includes("success") ? "green" : "red", marginTop: '20px' }}>{message}</p>}
+        <button
+          style={hoverDelete ? { ...deleteButtonStyle, backgroundColor: '#a71d2a' } : deleteButtonStyle}
+          onMouseEnter={() => setHoverDelete(true)}
+          onMouseLeave={() => setHoverDelete(false)}
+          onClick={handleDelete}
+        >
+          🗑️ Delete Project
+        </button>
+
+        {message && (
+          <p style={{ color: message.includes("success") ? "green" : "red", marginTop: '20px', fontWeight: '500' }}>
+            {message}
+          </p>
+        )}
       </div>
     </div>
   );
